@@ -16,7 +16,7 @@
     <version>1.0.0</version>
     <packaging>pom</packaging>
     <name>npc-agent-platform</name>
-    <description>网易伏羲游戏智能 NPC Agent 平台 Demo 还原（去中台技术栈，Java 21 + Spring Boot 3 + Spring AI DashScope）</description>
+    <description>游戏智能 NPC Agent 平台 Demo（Java 21 + Spring Boot 3 + Spring AI DashScope）</description>
 
     <modules>
         <module>npc-common</module>

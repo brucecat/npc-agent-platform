@@ -1,6 +1,6 @@
-# 网易伏羲游戏智能 NPC Agent 平台（Demo 还原）
+# 游戏智能 NPC Agent 平台（Demo 还原）
 
-> 基于网易伏羲游戏智能 NPC Agent 平台的项目经历还原，**去掉公司中台技术栈**（伏羲 AOP、妙启、玉声、gRPC、Neo4j、Flink、vLLM、Kubernetes），核心用 **Java 21 + Spring Boot 3 + Spring AI + Maven 多模块** 重建，实现完整的前后端 Demo。
+> 面向 MMO、开放世界及动作竞技场景的智能 NPC Agent 平台，**去掉重中台技术栈**（gRPC、Neo4j、Flink、vLLM、Kubernetes），核心用 **Java 21 + Spring Boot 3 + Spring AI + Maven 多模块** 重建，实现完整的前后端 Demo。
 
 ## 项目定位
 
