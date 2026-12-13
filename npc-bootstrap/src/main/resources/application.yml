@@ -1,0 +1,40 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: npc-agent-platform
+  autoconfigure:
+    # 未配置 DashScope key 时排除其自动配置（默认 Mock LLM 模式）
+    exclude:
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeAgentAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeChatAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeEmbeddingAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeRerankAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeImageAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeVideoAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeAudioTranscriptionAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeAudioSpeechAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeAsyncToolCallingManagerAutoConfiguration
+  data:
+    redis:
+      host: ${REDIS_HOST:111.228.10.93}
+      port: ${REDIS_PORT:6379}
+      database: 9
+  datasource:
+    url: ${PG_URL:jdbc:postgresql://111.228.10.93:5432/lightbot}
+    username: ${PG_USER:devflow}
+    password: ${PG_PASSWORD:devflow}
+    driver-class-name: org.postgresql.Driver
+
+# DashScope（可插拔 LLM，配置后启用真实模型）
+dashscope:
+  api-key: ${DASHSCOPE_API_KEY:}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.pengcheng.npc: INFO
