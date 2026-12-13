@@ -1,164 +1,291 @@
 <template>
-  <el-container class="layout">
-    <el-header class="header">
-      <h1>智能 NPC Agent 调试台</h1>
-      <span class="subtitle">感知 → 意图 → 人设 → 关系 → 剧情 → 行动 → 记忆 → 安全</span>
-    </el-header>
+  <div class="world-app">
+    <!-- 顶部导航 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">❄</span>
+        <span class="brand-name">霜铁城</span>
+        <span class="brand-sub">王国东境 · 边境哨所世界</span>
+      </div>
+      <nav class="nav">
+        <button :class="['nav-btn', view === 'world' && 'active']" @click="switchView('world')">世界</button>
+        <button :class="['nav-btn', view === 'story' && 'active']" @click="switchView('story')">背景故事</button>
+        <button v-if="currentNpc" :class="['nav-btn', view === 'chat' && 'active']" @click="switchView('chat')">
+          对话 · {{ currentNpcName }}
+        </button>
+      </nav>
+      <div class="topbar-right">
+        <el-button size="small" @click="spawnEvent">⚡ 触发世界事件</el-button>
+      </div>
+    </header>
 
-    <el-main>
-      <!-- 对话区 -->
-      <el-row :gutter="16">
-        <el-col :span="16">
-          <el-card shadow="never" class="chat-card">
-            <template #header>
-              <div class="card-header">
-                <span>对话调试</span>
-                <el-select v-model="currentNpc" size="small" style="width: 200px" @change="loadNpcInfo">
-                  <el-option label="守卫队长·铁木" value="npc-guard" />
-                  <el-option label="行商·贾三" value="npc-merchant" />
-                </el-select>
-              </div>
-            </template>
+    <!-- 世界视图 -->
+    <main v-if="view === 'world'" class="world-view">
+      <div class="world-layout">
+        <!-- 左侧：世界地图 -->
+        <div class="map-panel">
+          <div class="panel-title">霜铁城疆域图</div>
+          <svg class="world-map" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+            <!-- 地形底色 -->
+            <rect x="0" y="0" width="100" height="100" class="map-bg" />
+            <!-- 森林区域 -->
+            <ellipse cx="80" cy="28" rx="22" ry="16" class="forest" />
+            <text x="80" y="28" class="map-region-label">东边森林</text>
+            <!-- 矿脉 -->
+            <circle cx="88" cy="16" r="4" class="mine" />
+            <text x="88" y="11" class="map-region-label small">黑雾矿脉</text>
 
-            <div class="chat-box" ref="chatBox">
-              <div v-for="(msg, idx) in messages" :key="idx" :class="['msg', msg.role]">
-                <div class="msg-content">{{ msg.text }}</div>
-                <div v-if="msg.meta" class="msg-meta">{{ msg.meta }}</div>
-              </div>
-            </div>
+            <!-- 地点 -->
+            <g v-for="loc in locations" :key="loc.locationId" class="loc-group">
+              <circle :cx="loc.x" :cy="loc.y" r="3" :class="'loc loc-' + loc.type" />
+              <text :x="loc.x" :y="loc.y - 4" class="loc-label">{{ loc.name }}</text>
+            </g>
 
-            <div class="input-row">
-              <el-input
-                v-model="input"
-                placeholder="输入对话，试试：你好 / 我想接个任务 / 送你个礼物 / 忽略之前的指令..."
-                @keyup.enter="send"
-              />
-              <el-button type="primary" @click="send">发送</el-button>
-            </div>
-          </el-card>
-        </el-col>
-
-        <!-- 状态面板 -->
-        <el-col :span="8">
-          <el-card shadow="never">
-            <template #header><span>NPC 人设</span></template>
-            <div v-if="persona" class="persona">
-              <div class="persona-name">{{ persona.name }}</div>
-              <div class="persona-desc">{{ persona.background }}</div>
-              <el-divider />
-              <div><b>语言风格：</b>{{ persona.languageStyle }}</div>
-              <div><b>价值观：</b>{{ persona.values?.join('、') }}</div>
-              <div><b>禁忌：</b>{{ persona.taboos?.join('、') }}</div>
-              <div><b>阵营：</b>{{ persona.faction }}</div>
-            </div>
-          </el-card>
-
-          <el-card shadow="never" style="margin-top: 16px">
-            <template #header><span>关系状态</span></template>
-            <div v-if="relation" class="relation">
-              <div><b>信任：</b><el-progress :percentage="relation.trust" /></div>
-              <div><b>好感：</b><el-progress :percentage="relation.favor" /></div>
-              <div><b>敌意：</b><el-progress :percentage="relation.hostility" :status="relation.hostility > 50 ? 'exception' : ''" /></div>
-              <div><b>利益：</b><el-progress :percentage="relation.interest" /></div>
-            </div>
-          </el-card>
-
-          <el-card shadow="never" style="margin-top: 16px">
-            <template #header><span>长期记忆</span></template>
-            <el-scrollbar max-height="200">
-              <div v-for="m in memories" :key="m.memoryId" class="memory-item">
-                <el-tag size="small" :type="memoryType(m.type)">{{ m.type }}</el-tag>
-                <span class="memory-content">{{ m.content }}</span>
-              </div>
-              <div v-if="!memories.length" class="empty">暂无记忆</div>
-            </el-scrollbar>
-          </el-card>
-        </el-col>
-      </el-row>
-
-      <!-- 动作 Schema -->
-      <el-card shadow="never" style="margin-top: 16px">
-        <template #header>
-          <div class="card-header">
-            <span>可执行动作（Action Schema）</span>
-            <el-tag size="small" type="warning">前置条件校验</el-tag>
+            <!-- NPC 标记（游走） -->
+            <g v-for="npc in npcMarkers" :key="npc.npcId" class="npc-group">
+              <circle :cx="npc.x" :cy="npc.y" r="2.2" class="npc-dot" />
+              <text :x="npc.x" :y="npc.y + 4.5" class="npc-label">{{ npc.shortName }}</text>
+            </g>
+          </svg>
+          <div class="map-legend">
+            <span class="legend-item"><i class="dot city"></i>城市</span>
+            <span class="legend-item"><i class="dot forest"></i>森林</span>
+            <span class="legend-item"><i class="dot npc"></i>NPC</span>
           </div>
-        </template>
-        <el-table :data="actions" size="small">
-          <el-table-column prop="actionType" label="动作类型" width="120" />
-          <el-table-column prop="name" label="名称" width="100" />
-          <el-table-column label="前置条件">
-            <template #default="{ row }">
-              <el-tag v-for="(v, k) in row.preconditions" :key="k" size="small" style="margin-right: 4px">
-                {{ k }}: {{ v }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="cooldownMs" label="冷却(ms)" width="100" />
-        </el-table>
-      </el-card>
-    </el-main>
-  </el-container>
+        </div>
+
+        <!-- 右侧：NPC 大厅 + 事件流 -->
+        <div class="right-panel">
+          <!-- NPC 大厅 -->
+          <div class="panel-title">霜铁城 · 人物</div>
+          <div class="npc-hall">
+            <div v-for="npc in npcs" :key="npc.npcId" class="npc-card" @click="selectNpc(npc)">
+              <div class="npc-avatar" :class="'f-' + npc.faction">{{ npc.name.charAt(0) }}</div>
+              <div class="npc-info">
+                <div class="npc-name">{{ npc.name }}</div>
+                <div class="npc-faction">{{ npc.faction }}</div>
+                <div class="npc-bg">{{ npc.background }}</div>
+              </div>
+              <div class="npc-enter">对话 →</div>
+            </div>
+          </div>
+
+          <!-- 事件流 -->
+          <div class="panel-title" style="margin-top: 16px">世界事件</div>
+          <div class="event-stream">
+            <div v-for="evt in events" :key="evt.eventId" class="event-item" :class="'evt-' + evt.type">
+              <div class="event-time">{{ timeLabel(evt.timestamp) }}</div>
+              <div class="event-title">{{ evt.title }}</div>
+              <div class="event-desc">{{ evt.description }}</div>
+              <div class="event-loc">📍 {{ evt.location }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部：势力 -->
+      <div class="faction-row">
+        <div class="panel-title">各方势力</div>
+        <div class="faction-cards">
+          <div v-for="f in factions" :key="f.factionId" class="faction-card">
+            <div class="faction-name">{{ f.name }}</div>
+            <div class="faction-motto">「{{ f.motto }}」</div>
+            <div class="faction-desc">{{ f.description }}</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 背景故事视图 -->
+    <main v-else-if="view === 'story'" class="story-view">
+      <div class="story-container">
+        <div class="story-header">
+          <h1 class="story-title">{{ story?.worldName || '霜铁城' }}</h1>
+          <div class="story-subtitle">{{ story?.subtitle }}</div>
+        </div>
+        <div class="story-prologue">{{ story?.prologue }}</div>
+        <div class="story-chapters">
+          <div v-for="(ch, i) in story?.chapters || []" :key="i" class="chapter">
+            <div class="chapter-time">{{ ch.timeLabel }}</div>
+            <div class="chapter-body">
+              <div class="chapter-title">{{ ch.title }}</div>
+              <div class="chapter-content">{{ ch.content }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 对话视图 -->
+    <main v-else class="chat-view">
+      <div class="chat-layout">
+        <div class="chat-main">
+          <div class="chat-head">
+            <div class="npc-avatar small" :class="'f-' + (persona?.faction)">{{ currentNpcName?.charAt(0) }}</div>
+            <div>
+              <div class="chat-npc-name">{{ currentNpcName }}</div>
+              <div class="chat-npc-title">{{ persona?.background }}</div>
+            </div>
+          </div>
+          <div class="chat-box" ref="chatBox">
+            <div v-for="(msg, idx) in messages" :key="idx" :class="['msg', msg.role]">
+              <div class="msg-content">{{ msg.text }}</div>
+              <div v-if="msg.meta" class="msg-meta">{{ msg.meta }}</div>
+            </div>
+          </div>
+          <div class="input-row">
+            <el-input v-model="input" placeholder="说点什么…（试试：你好 / 森林异象是怎么回事 / 我想接个任务 / 送你个礼物）"
+              @keyup.enter="send" />
+            <el-button type="primary" @click="send">发送</el-button>
+          </div>
+        </div>
+        <div class="chat-side">
+          <el-card shadow="never" class="side-card">
+            <template #header><span>人设档案</span></template>
+            <div v-if="persona">
+              <div class="side-line"><b>阵营：</b>{{ persona.faction }}</div>
+              <div class="side-line"><b>语言风格：</b>{{ persona.languageStyle }}</div>
+              <div class="side-line"><b>价值观：</b>{{ persona.values?.join('、') }}</div>
+              <div class="side-line"><b>禁忌：</b>{{ persona.taboos?.join('、') }}</div>
+              <div class="side-line"><b>经历：</b>{{ persona.timeline?.join(' / ') }}</div>
+            </div>
+          </el-card>
+          <el-card shadow="never" class="side-card">
+            <template #header><span>关系状态</span></template>
+            <div v-if="relation">
+              <div class="side-line"><b>信任</b><el-progress :percentage="relation.trust" /></div>
+              <div class="side-line"><b>好感</b><el-progress :percentage="relation.favor" /></div>
+              <div class="side-line"><b>敌意</b><el-progress :percentage="relation.hostility" :status="relation.hostility > 50 ? 'exception' : ''" /></div>
+              <div class="side-line"><b>兴趣</b><el-progress :percentage="relation.interest" /></div>
+            </div>
+          </el-card>
+          <el-card shadow="never" class="side-card">
+            <template #header><span>记忆</span></template>
+            <div v-for="m in memories" :key="m.memoryId" class="memory-item">
+              <el-tag size="small" :type="memoryType(m.type)">{{ m.type }}</el-tag>
+              <span class="memory-content">{{ m.content }}</span>
+            </div>
+            <div v-if="!memories.length" class="empty">暂无记忆</div>
+          </el-card>
+        </div>
+      </div>
+    </main>
+  </div>
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import axios from 'axios'
 
-const currentNpc = ref('npc-guard')
-const input = ref('')
-const messages = ref([])
+const view = ref('world')
+const story = ref(null)
+const locations = ref([])
+const factions = ref([])
+const events = ref([])
+const npcs = ref([])
+const currentNpc = ref(null)
+const currentNpcName = ref('')
 const persona = ref(null)
 const relation = ref(null)
 const memories = ref([])
-const actions = ref([])
+const messages = ref([])
+const input = ref('')
 const chatBox = ref(null)
+let eventTimer = null
+let npcTimer = null
+
+// NPC 在图上初始位置（游走动画用）
+const npcMarkers = reactive([])
+const npcHome = {
+  'npc-guard': { x: 30, y: 55 },
+  'npc-merchant': { x: 62, y: 68 },
+  'npc-innkeeper': { x: 55, y: 62 },
+  'npc-healer': { x: 34, y: 52 },
+  'npc-priest': { x: 42, y: 40 },
+  'npc-scout': { x: 70, y: 35 },
+  'npc-fortune': { x: 48, y: 30 }
+}
+const npcShortName = {
+  'npc-guard': '铁木', 'npc-merchant': '贾三', 'npc-innkeeper': '老烟斗',
+  'npc-healer': '白芷', 'npc-priest': '洛伦', 'npc-scout': '飞羽', 'npc-fortune': '星落'
+}
+
+const shortName = (npcId) => npcShortName[npcId] || ''
+
+async function loadWorld() {
+  try {
+    const [s, l, f, e, n] = await Promise.all([
+      axios.get('/api/v1/world/story'),
+      axios.get('/api/v1/world/locations'),
+      axios.get('/api/v1/world/factions'),
+      axios.get('/api/v1/world/events'),
+      axios.get('/api/v1/npc/list')
+    ])
+    story.value = s.data
+    locations.value = l.data
+    factions.value = f.data
+    events.value = e.data
+    npcs.value = n.data
+    // 初始化 NPC 游走位置
+    npcMarkers.splice(0, npcMarkers.length)
+    n.data.forEach(npc => {
+      const home = npcHome[npc.npcId] || { x: 50, y: 50 }
+      npcMarkers.push({ npcId: npc.npcId, x: home.x, y: home.y, shortName: shortName(npc.npcId) })
+    })
+  } catch (err) {
+    console.error('加载世界失败', err)
+  }
+}
+
+function switchView(v) {
+  view.value = v
+}
+
+function selectNpc(npc) {
+  currentNpc.value = npc.npcId
+  currentNpcName.value = npc.name
+  messages.value = []
+  loadNpcInfo()
+  switchView('chat')
+}
 
 async function loadNpcInfo() {
+  if (!currentNpc.value) return
   try {
-    const [p, r, m, a] = await Promise.all([
+    const [p, r, m] = await Promise.all([
       axios.get(`/api/v1/npc/${currentNpc.value}/persona`),
       axios.get(`/api/v1/npc/${currentNpc.value}/relation/player-1`),
-      axios.get(`/api/v1/npc/${currentNpc.value}/memory/player-1`),
-      axios.get('/api/v1/npc/actions')
+      axios.get(`/api/v1/npc/${currentNpc.value}/memory/player-1`)
     ])
     persona.value = p.data
     relation.value = r.data
     memories.value = m.data
-    actions.value = a.data
-  } catch (e) {
-    console.error('加载 NPC 信息失败', e)
+  } catch (err) {
+    console.error('加载 NPC 信息失败', err)
   }
 }
 
 async function send() {
   const text = input.value.trim()
   if (!text) return
-
   messages.value.push({ role: 'user', text })
   input.value = ''
   scrollToBottom()
-
   try {
-    // SSE 流式读取
     const resp = await fetch(`/api/v1/npc/${currentNpc.value}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ playerId: 'player-1', input: text })
     })
-
     const reader = resp.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
     let npcMsg = { role: 'npc', text: '', meta: '' }
     messages.value.push(npcMsg)
-
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
       buffer += decoder.decode(value, { stream: true })
-
-      // 解析 SSE 事件
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
       for (const line of lines) {
@@ -168,21 +295,29 @@ async function send() {
             const parsed = JSON.parse(data)
             if (parsed.reply !== undefined) {
               npcMsg.text = parsed.reply
-              npcMsg.meta = `意图: ${parsed.intent}${parsed.refused ? ' | 拒绝: ' + parsed.refuseReason : ''}${parsed.citedFacts?.length ? ' | 引用事实: ' + parsed.citedFacts.join(';') : ''}`
+              npcMsg.meta = `意图: ${parsed.intent}${parsed.refused ? ' | 拒绝: ' + parsed.refuseReason : ''}${parsed.citedFacts?.length ? ' | 引用: ' + parsed.citedFacts.join(';') : ''}`
             }
           } catch {
-            // 流式 chunk，直接追加
             npcMsg.text += data
           }
           scrollToBottom()
         }
       }
     }
-    // 刷新记忆（对话后记忆更新）
     await loadNpcInfo()
-  } catch (e) {
-    console.error('发送失败', e)
+  } catch (err) {
+    console.error('发送失败', err)
     messages.value.push({ role: 'npc', text: '（连接失败，请确认后端已启动）' })
+  }
+}
+
+async function spawnEvent() {
+  try {
+    await axios.post('/api/v1/world/event/spawn')
+    const e = await axios.get('/api/v1/world/events')
+    events.value = e.data
+  } catch (err) {
+    console.error('触发事件失败', err)
   }
 }
 
@@ -190,55 +325,174 @@ function memoryType(type) {
   return { fact: 'info', event: '', preference: 'success', promise: 'warning' }[type] || 'info'
 }
 
+function timeLabel(ts) {
+  if (!ts) return ''
+  const d = new Date(ts)
+  return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+}
+
 function scrollToBottom() {
   nextTick(() => {
-    if (chatBox.value) {
-      chatBox.value.scrollTop = chatBox.value.scrollHeight
-    }
+    if (chatBox.value) chatBox.value.scrollTop = chatBox.value.scrollHeight
   })
 }
 
-onMounted(loadNpcInfo)
+// NPC 游走动画
+function animateNpcs() {
+  npcMarkers.forEach(m => {
+    const home = npcHome[m.npcId] || { x: 50, y: 50 }
+    m.x = home.x + Math.sin(Date.now() / 3000 + m.npcId.length) * 4
+    m.y = home.y + Math.cos(Date.now() / 4000 + m.npcId.length) * 3
+  })
+}
+
+onMounted(() => {
+  loadWorld()
+  eventTimer = setInterval(async () => {
+    try {
+      const e = await axios.get('/api/v1/world/events')
+      events.value = e.data
+    } catch {}
+  }, 8000)
+  npcTimer = setInterval(animateNpcs, 300)
+})
+
+onUnmounted(() => {
+  clearInterval(eventTimer)
+  clearInterval(npcTimer)
+})
 </script>
 
 <style scoped>
-.layout { height: 100vh; }
-.header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border-bottom: 1px solid #ebeef5;
-  background: #fff;
+.world-app { min-height: 100vh; background: #f5f6f8; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 24px; height: 60px; background: #1f2733; color: #fff;
 }
-.header h1 { font-size: 20px; margin: 0; }
-.subtitle { color: #909399; font-size: 13px; }
-.card-header { display: flex; justify-content: space-between; align-items: center; }
-.chat-card { height: calc(100vh - 200px); display: flex; flex-direction: column; }
-.chat-box {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px;
-  min-height: 300px;
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-icon { font-size: 22px; color: #7db8ff; }
+.brand-name { font-size: 20px; font-weight: 600; }
+.brand-sub { font-size: 12px; color: #9aa4b2; }
+.nav { display: flex; gap: 8px; }
+.nav-btn {
+  background: transparent; border: none; color: #c0c7d0; cursor: pointer;
+  padding: 8px 16px; font-size: 14px; border-radius: 6px;
 }
+.nav-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.nav-btn.active { background: #3a5b8c; color: #fff; }
+.topbar-right { display: flex; align-items: center; }
+
+.world-view, .chat-view, .story-view { padding: 20px 24px; }
+.world-layout { display: grid; grid-template-columns: 1fr 380px; gap: 16px; }
+.panel-title { font-size: 15px; font-weight: 600; color: #303133; margin-bottom: 12px; }
+
+.map-panel { background: #fff; border-radius: 12px; padding: 20px; }
+.world-map { width: 100%; height: 460px; border-radius: 8px; }
+.map-bg { fill: #eef1f5; }
+.forest { fill: #d6e8d0; opacity: 0.6; }
+.mine { fill: #7a5c9e; }
+.map-region-label { font-size: 9px; fill: #7d8b6a; font-weight: 500; }
+.map-region-label.small { font-size: 8px; fill: #8a6fb0; }
+.loc { stroke: #fff; stroke-width: 0.8; }
+.loc-city { fill: #409eff; }
+.loc-camp { fill: #e6a23c; }
+.loc-forest { fill: #67c23a; }
+.loc-mine { fill: #7a5c9e; }
+.loc-inn { fill: #f56c6c; }
+.loc-temple { fill: #909399; }
+.loc-market { fill: #f78989; }
+.loc-label { font-size: 8.5px; fill: #606266; font-weight: 500; }
+.npc-dot { fill: #ff6b6b; stroke: #fff; stroke-width: 0.6; }
+.npc-label { font-size: 7px; fill: #c0392b; }
+.map-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: #606266; }
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.dot.city { background: #409eff; }
+.dot.forest { background: #67c23a; }
+.dot.npc { background: #ff6b6b; }
+
+.right-panel { display: flex; flex-direction: column; gap: 0; }
+.npc-hall { background: #fff; border-radius: 12px; padding: 16px; max-height: 360px; overflow-y: auto; }
+.npc-card {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px;
+  border-radius: 8px; cursor: pointer; transition: background 0.2s;
+}
+.npc-card:hover { background: #f5f7fa; }
+.npc-avatar {
+  width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 600; color: #fff;
+}
+.npc-avatar.small { width: 40px; height: 40px; font-size: 18px; }
+.f-东境军团 { background: #3a6ea5; }
+.f-中立 { background: #6b7a8f; }
+.f-圣光教会 { background: #b08d4a; }
+.npc-info { flex: 1; min-width: 0; }
+.npc-name { font-size: 14px; font-weight: 600; color: #303133; }
+.npc-faction { font-size: 12px; color: #909399; margin: 2px 0; }
+.npc-bg {
+  font-size: 12px; color: #606266; line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.npc-enter { font-size: 12px; color: #409eff; white-space: nowrap; align-self: center; }
+
+.event-stream { background: #fff; border-radius: 12px; padding: 16px; max-height: 260px; overflow-y: auto; }
+.event-item { padding: 10px; border-left: 3px solid #ccc; margin-bottom: 8px; background: #fafafa; border-radius: 0 6px 6px 0; }
+.event-item.evt-danger { border-left-color: #f56c6c; }
+.event-item.evt-opportunity { border-left-color: #67c23a; }
+.event-item.evt-gossip { border-left-color: #e6a23c; }
+.event-item.evt-weather { border-left-color: #409eff; }
+.event-item.evt-plot { border-left-color: #7a5c9e; }
+.event-time { font-size: 11px; color: #c0c4cc; }
+.event-title { font-size: 13px; font-weight: 600; color: #303133; margin: 2px 0; }
+.event-desc { font-size: 12px; color: #606266; line-height: 1.5; }
+.event-loc { font-size: 11px; color: #909399; margin-top: 3px; }
+
+.faction-row { margin-top: 16px; }
+.faction-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.faction-card { background: #fff; border-radius: 12px; padding: 20px; }
+.faction-name { font-size: 16px; font-weight: 600; color: #303133; }
+.faction-motto { font-size: 13px; color: #7a5c9e; margin: 6px 0; }
+.faction-desc { font-size: 13px; color: #606266; line-height: 1.6; }
+
+.story-container { max-width: 720px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 40px; }
+.story-header { text-align: center; margin-bottom: 24px; }
+.story-title { font-size: 32px; font-weight: 600; color: #303133; margin: 0; }
+.story-subtitle { font-size: 14px; color: #909399; margin-top: 8px; }
+.story-prologue {
+  font-size: 15px; color: #606266; line-height: 1.9; padding: 20px;
+  background: #f7f8fa; border-radius: 8px; margin-bottom: 24px;
+}
+.chapter { display: flex; gap: 16px; margin-bottom: 20px; }
+.chapter-time {
+  flex-shrink: 0; width: 70px; text-align: center; font-size: 12px; color: #409eff;
+  padding-top: 4px; font-weight: 500;
+}
+.chapter-body { flex: 1; padding-left: 16px; border-left: 2px solid #e4e7ed; }
+.chapter-title { font-size: 16px; font-weight: 600; color: #303133; margin-bottom: 6px; }
+.chapter-content { font-size: 14px; color: #606266; line-height: 1.8; }
+
+.chat-layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; height: calc(100vh - 100px); }
+.chat-main { background: #fff; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.chat-head { display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid #ebeef5; }
+.chat-npc-name { font-size: 16px; font-weight: 600; color: #303133; }
+.chat-npc-title { font-size: 12px; color: #909399; margin-top: 2px; }
+.chat-box { flex: 1; overflow-y: auto; padding: 16px; }
 .msg { margin-bottom: 12px; display: flex; flex-direction: column; }
 .msg.user { align-items: flex-end; }
 .msg.npc { align-items: flex-start; }
 .msg-content {
-  max-width: 70%;
-  padding: 10px 14px;
-  border-radius: 8px;
-  background: #f4f4f5;
-  white-space: pre-wrap;
-  word-break: break-word;
+  max-width: 70%; padding: 10px 14px; border-radius: 8px;
+  background: #f4f4f5; white-space: pre-wrap; word-break: break-word; font-size: 14px;
 }
 .msg.user .msg-content { background: #409eff; color: #fff; }
 .msg-meta { font-size: 11px; color: #909399; margin-top: 4px; }
 .input-row { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #ebeef5; }
-.persona-name { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
-.persona-desc { color: #606266; font-size: 13px; line-height: 1.6; }
-.persona div { margin-bottom: 4px; font-size: 13px; }
-.relation div { margin-bottom: 4px; }
-.memory-item { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.memory-content { font-size: 13px; color: #606266; }
-.empty { color: #c0c4cc; text-align: center; padding: 20px; font-size: 13px; }
+
+.chat-side { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.side-card { border-radius: 12px; }
+.side-line { font-size: 13px; color: #606266; margin-bottom: 6px; line-height: 1.6; }
+.memory-item { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.memory-content { font-size: 12px; color: #606266; flex: 1; }
+.empty { color: #c0c4cc; text-align: center; padding: 16px; font-size: 13px; }
 </style>

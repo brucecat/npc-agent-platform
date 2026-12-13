@@ -19,4 +19,8 @@ public class PersonaRepository {
     public Persona get(String npcId) {
         return personas.get(npcId);
     }
+
+    public java.util.List<Persona> all() {
+        return personas.values().stream().toList();
+    }
 }

@@ -1,11 +1,16 @@
 package com.pengcheng.npc.bootstrap.controller;
 
 import com.pengcheng.npc.agent.NpcAgentOrchestrator;
+import com.pengcheng.npc.bootstrap.service.WorldService;
 import com.pengcheng.npc.model.DialogueResult;
 import com.pengcheng.npc.model.Entity;
+import com.pengcheng.npc.model.Faction;
+import com.pengcheng.npc.model.Location;
 import com.pengcheng.npc.model.Memory;
 import com.pengcheng.npc.model.Persona;
 import com.pengcheng.npc.model.RelationshipState;
+import com.pengcheng.npc.model.WorldEvent;
+import com.pengcheng.npc.model.WorldStory;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -22,9 +27,11 @@ import java.util.Map;
 public class NpcController {
 
     private final NpcAgentOrchestrator orchestrator;
+    private final WorldService worldService;
 
-    public NpcController(NpcAgentOrchestrator orchestrator) {
+    public NpcController(NpcAgentOrchestrator orchestrator, WorldService worldService) {
         this.orchestrator = orchestrator;
+        this.worldService = worldService;
     }
 
     /** 与 NPC 对话（SSE 流式，模拟流式 TTS 低延迟） */
@@ -81,6 +88,42 @@ public class NpcController {
     @GetMapping("/npc/actions")
     public List<?> actions() {
         return orchestrator.getActionExecutor().allActions();
+    }
+
+    /** 查看全部 NPC 列表 */
+    @GetMapping("/npc/list")
+    public List<Persona> npcList() {
+        return orchestrator.getPersonaRepository().all();
+    }
+
+    /** 世界背景故事 */
+    @GetMapping("/world/story")
+    public WorldStory worldStory() {
+        return worldService.getStory();
+    }
+
+    /** 世界地图（地点） */
+    @GetMapping("/world/locations")
+    public List<Location> locations() {
+        return worldService.getLocations();
+    }
+
+    /** 势力列表 */
+    @GetMapping("/world/factions")
+    public List<Faction> factions() {
+        return worldService.getFactions();
+    }
+
+    /** 世界事件流 */
+    @GetMapping("/world/events")
+    public List<WorldEvent> events() {
+        return worldService.getEvents();
+    }
+
+    /** 手动触发一个世界事件 */
+    @PostMapping("/world/event/spawn")
+    public WorldEvent spawnEvent() {
+        return worldService.spawnRandomEvent();
     }
 
     /** 注入世界事件 */

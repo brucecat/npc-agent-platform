@@ -28,6 +28,10 @@ public class WorldKnowledgeBase {
                 .toList();
     }
 
+    public java.util.List<Map.Entry<String, String>> allFacts() {
+        return facts.entrySet().stream().toList();
+    }
+
     private boolean containsKeyword(String query, String text) {
         if (query == null || query.isBlank()) {
             return false;
