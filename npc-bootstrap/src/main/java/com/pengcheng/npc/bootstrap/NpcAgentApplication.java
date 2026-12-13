@@ -4,6 +4,7 @@ import com.pengcheng.npc.agent.DashScopeLlmClient;
 import com.pengcheng.npc.agent.LlmClient;
 import com.pengcheng.npc.agent.MockLlmClient;
 import com.pengcheng.npc.agent.NpcAgentOrchestrator;
+import com.pengcheng.npc.bootstrap.service.Neo4jGraphService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,8 +37,12 @@ public class NpcAgentApplication {
     }
 
     @Bean
-    public NpcAgentOrchestrator npcAgentOrchestrator(LlmClient llmClient) {
-        return new NpcAgentOrchestrator(llmClient);
+    public NpcAgentOrchestrator npcAgentOrchestrator(LlmClient llmClient,
+                                                     Neo4jGraphService neo4jGraphService) {
+        NpcAgentOrchestrator orchestrator = new NpcAgentOrchestrator(llmClient);
+        // 统一数据源：内存查不到人设时，从 Neo4j 兜底（村庄村民也能对话）
+        orchestrator.setPersonaProvider(neo4jGraphService::findPersona);
+        return orchestrator;
     }
 
     /**

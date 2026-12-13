@@ -11,6 +11,7 @@
         <button :class="['nav-btn', view === 'village' && 'active']" @click="switchView('village')">村庄</button>
         <button :class="['nav-btn', view === 'world' && 'active']" @click="switchView('world')">世界</button>
         <button :class="['nav-btn', view === 'story' && 'active']" @click="switchView('story')">背景故事</button>
+        <button :class="['nav-btn', view === 'admin' && 'active']" @click="switchView('admin')">NPC 管理</button>
         <button v-if="currentNpc" :class="['nav-btn', view === 'chat' && 'active']" @click="switchView('chat')">
           对话 · {{ currentNpcName }}
         </button>
@@ -92,7 +93,7 @@
     </main>
 
     <!-- 世界视图 -->
-    <main v-if="view === 'world'" class="world-view">
+    <main v-else-if="view === 'world'" class="world-view">
       <div class="world-layout">
         <!-- 左侧：世界地图 -->
         <div class="map-panel">
@@ -189,7 +190,7 @@
     </main>
 
     <!-- 对话视图 -->
-    <main v-else class="chat-view">
+    <main v-else-if="view === 'chat'" class="chat-view">
       <div class="chat-layout">
         <div class="chat-main">
           <div class="chat-head">
@@ -242,12 +243,99 @@
         </div>
       </div>
     </main>
+
+    <!-- NPC 管理视图 -->
+    <main v-else class="admin-view">
+      <div class="admin-layout">
+        <!-- 左：NPC 列表 -->
+        <div class="admin-left">
+          <div class="panel-title">NPC 列表（{{ adminNpcs.length }}）</div>
+          <el-button size="small" type="primary" style="margin-bottom: 12px" @click="newNpc">＋ 新建 NPC</el-button>
+          <div class="admin-npc-list">
+            <div v-for="npc in adminNpcs" :key="npc.npcId" :class="['admin-npc-item', adminEditing && adminEditing.npcId === npc.npcId && 'active']" @click="editNpc(npc)">
+              <div class="admin-npc-name">{{ npc.name }}</div>
+              <div class="admin-npc-id">{{ npc.npcId }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 中：人设编辑器 -->
+        <div class="admin-main">
+          <div v-if="adminEditing" class="editor-panel">
+            <div class="panel-title">人设编辑</div>
+            <el-form label-width="80px" size="small">
+              <el-form-item label="NPC ID"><el-input v-model="adminEditing.npcId" :disabled="adminIsNew ? false : true" /></el-form-item>
+              <el-form-item label="姓名"><el-input v-model="adminEditing.name" /></el-form-item>
+              <el-form-item label="阵营"><el-input v-model="adminEditing.faction" /></el-form-item>
+              <el-form-item label="背景"><el-input v-model="adminEditing.background" type="textarea" :rows="3" /></el-form-item>
+              <el-form-item label="语言风格"><el-input v-model="adminEditing.languageStyle" /></el-form-item>
+              <el-form-item label="价值观"><el-input v-model="adminEditing.valuesText" placeholder="逗号分隔" /></el-form-item>
+              <el-form-item label="禁忌"><el-input v-model="adminEditing.taboosText" placeholder="逗号分隔" /></el-form-item>
+              <el-form-item label="时间线"><el-input v-model="adminEditing.timelineText" placeholder="逗号分隔" /></el-form-item>
+            </el-form>
+            <div class="editor-actions">
+              <el-button type="primary" size="small" @click="saveNpc">保存人设</el-button>
+              <el-button type="danger" size="small" @click="deleteNpc">删除 NPC</el-button>
+            </div>
+          </div>
+          <div v-else class="admin-empty">从左侧选择一个 NPC 进行编辑，或点击「新建 NPC」</div>
+        </div>
+
+        <!-- 右：动作 + 记忆 + 关系 -->
+        <div class="admin-right">
+          <!-- 动作管理 -->
+          <div class="panel-title">动作（{{ adminActions.length }}）</div>
+          <div class="action-list">
+            <div v-for="a in adminActions" :key="a.actionType" class="action-item">
+              <span class="action-name">{{ a.name }}</span>
+              <span class="action-type">{{ a.actionType }}</span>
+            </div>
+          </div>
+
+          <!-- 记忆管理 -->
+          <div class="panel-title" style="margin-top: 16px">记忆管理</div>
+          <div class="mem-toolbar">
+            <el-select v-model="memFilterNpc" size="small" placeholder="筛选 NPC" clearable style="width: 100%; margin-bottom: 8px">
+              <el-option v-for="n in adminNpcs" :key="n.npcId" :label="n.name" :value="n.npcId" />
+            </el-select>
+            <el-button size="small" type="primary" style="width: 100%" @click="showAddMemory = !showAddMemory">＋ 添加记忆</el-button>
+          </div>
+          <div v-if="showAddMemory" class="add-memory-form">
+            <el-select v-model="newMemory.npcId" size="small" placeholder="选择 NPC" style="width: 100%; margin-bottom: 6px">
+              <el-option v-for="n in adminNpcs" :key="n.npcId" :label="n.name" :value="n.npcId" />
+            </el-select>
+            <el-select v-model="newMemory.type" size="small" style="width: 100%; margin-bottom: 6px">
+              <el-option label="事实 fact" value="fact" />
+              <el-option label="事件 event" value="event" />
+              <el-option label="偏好 preference" value="preference" />
+              <el-option label="承诺 promise" value="promise" />
+            </el-select>
+            <el-input v-model="newMemory.content" size="small" type="textarea" :rows="2" placeholder="记忆内容" style="margin-bottom: 6px" />
+            <div class="mem-nums">
+              <span>重要度</span><el-input-number v-model="newMemory.importance" :min="0" :max="100" size="small" />
+              <span>情绪</span><el-input-number v-model="newMemory.emotionIntensity" :min="0" :max="100" size="small" />
+            </div>
+            <el-button size="small" type="success" style="width: 100%; margin-top: 8px" @click="addMemory">确认添加</el-button>
+          </div>
+          <div class="mem-list">
+            <div v-for="m in filteredMemories" :key="m.memoryId" class="mem-item">
+              <el-tag size="small" :type="memoryType(m.type)">{{ m.type }}</el-tag>
+              <div class="mem-content">{{ m.content }}</div>
+              <div class="mem-meta">重要度 {{ m.importance }} · {{ m.playerId }}→{{ m.npcId }}</div>
+              <el-button size="mini" type="danger" text @click="removeMemory(m)">删除</el-button>
+            </div>
+            <div v-if="!filteredMemories.length" class="empty">暂无记忆</div>
+          </div>
+        </div>
+      </div>
+    </main>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import axios from 'axios'
+import { ElMessage } from 'element-plus'
 
 const view = ref('village')
 const story = ref(null)
@@ -265,6 +353,16 @@ const input = ref('')
 const chatBox = ref(null)
 let eventTimer = null
 let npcTimer = null
+
+// NPC 管理台
+const adminNpcs = ref([])
+const adminActions = ref([])
+const adminMemories = ref([])
+const adminEditing = ref(null)
+const adminIsNew = ref(false)
+const memFilterNpc = ref('')
+const showAddMemory = ref(false)
+const newMemory = ref({ playerId: 'player-1', npcId: '', type: 'fact', content: '', importance: 50, emotionIntensity: 30 })
 
 // 村庄图谱相关
 const graphNodes = ref([])
@@ -320,6 +418,91 @@ async function loadWorld() {
 function switchView(v) {
   view.value = v
   if (v === 'village') loadVillage()
+  if (v === 'admin') loadAdmin()
+}
+
+// ============ NPC 管理台 ============
+const filteredMemories = computed(() => {
+  if (!memFilterNpc.value) return adminMemories.value
+  return adminMemories.value.filter(m => m.npcId === memFilterNpc.value)
+})
+
+async function loadAdmin() {
+  try {
+    const [n, a, m] = await Promise.all([
+      axios.get('/api/v1/admin/npc'),
+      axios.get('/api/v1/admin/actions'),
+      axios.get('/api/v1/admin/memory/all')
+    ])
+    adminNpcs.value = n.data
+    adminActions.value = a.data
+    adminMemories.value = m.data
+  } catch (err) {
+    console.error('加载管理台失败', err)
+  }
+}
+
+function newNpc() {
+  adminIsNew.value = true
+  adminEditing.value = {
+    npcId: '', name: '', faction: '中立', background: '', languageStyle: '',
+    valuesText: '', taboosText: '', timelineText: ''
+  }
+}
+
+function editNpc(npc) {
+  adminIsNew.value = false
+  adminEditing.value = {
+    npcId: npc.npcId,
+    name: npc.name,
+    faction: npc.faction,
+    background: npc.background,
+    languageStyle: npc.languageStyle,
+    valuesText: (npc.values || []).join(','),
+    taboosText: (npc.taboos || []).join(','),
+    timelineText: (npc.timeline || []).join(',')
+  }
+}
+
+async function saveNpc() {
+  const e = adminEditing.value
+  const payload = {
+    npcId: e.npcId,
+    name: e.name,
+    faction: e.faction,
+    background: e.background,
+    languageStyle: e.languageStyle,
+    values: e.valuesText ? e.valuesText.split(',').map(s => s.trim()).filter(Boolean) : [],
+    taboos: e.taboosText ? e.taboosText.split(',').map(s => s.trim()).filter(Boolean) : [],
+    timeline: e.timelineText ? e.timelineText.split(',').map(s => s.trim()).filter(Boolean) : []
+  }
+  await axios.post('/api/v1/admin/npc', payload)
+  await loadAdmin()
+  adminIsNew.value = false
+  ElMessage.success('人设已保存')
+}
+
+async function deleteNpc() {
+  if (!adminEditing.value?.npcId) return
+  await axios.delete(`/api/v1/admin/npc/${adminEditing.value.npcId}`)
+  adminEditing.value = null
+  await loadAdmin()
+  ElMessage.success('已删除')
+}
+
+async function addMemory() {
+  const payload = { ...newMemory.value }
+  if (!payload.npcId) { ElMessage.warning('请先选择 NPC'); return }
+  await axios.post('/api/v1/admin/memory', payload)
+  await loadAdmin()
+  showAddMemory.value = false
+  ElMessage.success('记忆已添加')
+}
+
+async function removeMemory(m) {
+  await axios.delete(`/api/v1/admin/memory/${m.memoryId}`)
+  await loadAdmin()
+  ElMessage.success('记忆已删除')
 }
 
 // 关系类型中文标签
@@ -799,4 +982,30 @@ onUnmounted(() => {
 .known-item { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
 .known-name { width: 80px; font-size: 13px; color: #303133; flex-shrink: 0; }
 .known-favor { flex: 1; }
+
+/* NPC 管理视图 */
+.admin-view { padding: 20px 24px; }
+.admin-layout { display: grid; grid-template-columns: 240px 1fr 320px; gap: 16px; }
+.admin-left, .admin-main, .admin-right { background: #fff; border-radius: 12px; padding: 20px; }
+.admin-npc-list { max-height: 520px; overflow-y: auto; }
+.admin-npc-item { padding: 10px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 6px; transition: background 0.2s; }
+.admin-npc-item:hover { background: #f5f7fa; }
+.admin-npc-item.active { background: #ecf5ff; border: 1px solid #b3d8ff; }
+.admin-npc-name { font-size: 14px; font-weight: 600; color: #303133; }
+.admin-npc-id { font-size: 11px; color: #c0c4cc; margin-top: 2px; }
+.editor-panel { max-height: 600px; overflow-y: auto; }
+.editor-actions { display: flex; gap: 8px; margin-top: 12px; }
+.admin-empty { color: #c0c4cc; text-align: center; padding: 60px 0; font-size: 14px; }
+.action-list { max-height: 200px; overflow-y: auto; }
+.action-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #f0f0f0; }
+.action-name { font-size: 13px; color: #303133; font-weight: 500; }
+.action-type { font-size: 12px; color: #909399; }
+.mem-toolbar { margin-bottom: 8px; }
+.add-memory-form { background: #f7f8fa; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+.mem-nums { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.mem-nums span { font-size: 12px; color: #606266; }
+.mem-list { max-height: 280px; overflow-y: auto; }
+.mem-item { padding: 8px 0; border-bottom: 1px dashed #f0f0f0; }
+.mem-content { font-size: 13px; color: #606266; margin: 4px 0; line-height: 1.5; }
+.mem-meta { font-size: 11px; color: #c0c4cc; }
 </style>

@@ -1,6 +1,7 @@
 package com.pengcheng.npc.bootstrap.config;
 
 import com.pengcheng.npc.agent.NpcAgentOrchestrator;
+import com.pengcheng.npc.bootstrap.service.Neo4jGraphService;
 import com.pengcheng.npc.bootstrap.service.WorldService;
 import com.pengcheng.npc.model.*;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import java.util.Map;
 
 /**
  * 演示数据初始化器 —— 注册完整世界观「霜铁城」：人设、知识库、势力、地点、关系、动作、剧情
+ * <p>人设与动作同时写入 Neo4j（统一数据源），内存 PersonaRepository 作为运行时缓存</p>
  */
 @Component
 public class NpcDemoDataInitializer implements CommandLineRunner {
@@ -22,10 +24,13 @@ public class NpcDemoDataInitializer implements CommandLineRunner {
 
     private final NpcAgentOrchestrator orchestrator;
     private final WorldService worldService;
+    private final Neo4jGraphService neo4jGraphService;
 
-    public NpcDemoDataInitializer(NpcAgentOrchestrator orchestrator, WorldService worldService) {
+    public NpcDemoDataInitializer(NpcAgentOrchestrator orchestrator, WorldService worldService,
+                                  Neo4jGraphService neo4jGraphService) {
         this.orchestrator = orchestrator;
         this.worldService = worldService;
+        this.neo4jGraphService = neo4jGraphService;
     }
 
     @Override
@@ -199,6 +204,15 @@ public class NpcDemoDataInitializer implements CommandLineRunner {
                 .timeline(List.of("多年前预见边境之战", "追逐黑雾来到霜铁城"))
                 .build();
         orchestrator.getPersonaRepository().save(fortune);
+
+        // 统一数据源：将全部霜铁城人设同步写入 Neo4j（供管理台编辑 + 对话兜底）
+        try {
+            for (Persona p : orchestrator.getPersonaRepository().all()) {
+                neo4jGraphService.upsertPersona(p);
+            }
+        } catch (Exception e) {
+            log.warn("[NPC] 人设同步到 Neo4j 失败（不影响内存运行）：{}", e.getMessage());
+        }
     }
 
     private void registerWorldKnowledge() {
@@ -286,6 +300,15 @@ public class NpcDemoDataInitializer implements CommandLineRunner {
                 .preconditions(Map.of("distance", "10"))
                 .sideEffects(Map.of("relation", "提升"))
                 .cooldownMs(3000).build());
+
+        // 统一数据源：动作 schema 同步写入 Neo4j
+        try {
+            for (ActionSchema a : executor.allActions()) {
+                neo4jGraphService.upsertAction(a.getActionType(), a);
+            }
+        } catch (Exception e) {
+            log.warn("[NPC] 动作同步到 Neo4j 失败：{}", e.getMessage());
+        }
     }
 
     private void registerQuestGraph() {

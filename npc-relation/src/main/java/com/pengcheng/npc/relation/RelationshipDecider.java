@@ -21,6 +21,11 @@ public class RelationshipDecider {
         return states.get(key(playerId, npcId));
     }
 
+    /** 返回所有关系状态（管理台用） */
+    public java.util.List<RelationshipState> all() {
+        return states.values().stream().toList();
+    }
+
     /**
      * 计算接受度（0-1），判断玩家请求是否在 NPC 接受区间内
      *

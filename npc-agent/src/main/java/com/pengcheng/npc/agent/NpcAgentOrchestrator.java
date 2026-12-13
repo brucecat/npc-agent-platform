@@ -28,6 +28,8 @@ public class NpcAgentOrchestrator {
     private final QuestBoundaryController questController;
     private final SafetyAgent safetyAgent;
     private final LlmClient llmClient;
+    /** 可选的外部人设提供者（如 Neo4j），内存查不到时兜底 */
+    private java.util.function.Function<String, Persona> personaProvider;
 
     public NpcAgentOrchestrator(LlmClient llmClient) {
         this.worldCompressor = new WorldStateCompressor();
@@ -39,6 +41,13 @@ public class NpcAgentOrchestrator {
         this.questController = new QuestBoundaryController();
         this.safetyAgent = new SafetyAgent();
         this.llmClient = llmClient;
+    }
+
+    /**
+     * 设置外部人设提供者（Neo4j 兜底）
+     */
+    public void setPersonaProvider(java.util.function.Function<String, Persona> provider) {
+        this.personaProvider = provider;
     }
 
     /**
@@ -70,6 +79,13 @@ public class NpcAgentOrchestrator {
 
         // 3. 人设 Agent：Persona + GraphRAG 世界观检索
         Persona persona = personaRepository.get(npcId);
+        if (persona == null && personaProvider != null) {
+            // 内存查不到时，从 Neo4j 等外部数据源兜底（村庄村民也能对话）
+            persona = personaProvider.apply(npcId);
+            if (persona != null) {
+                personaRepository.save(persona);
+            }
+        }
         List<String> worldFacts = knowledgeBase.retrieve(playerInput);
 
         // 4. 记忆 Agent：检索相关记忆

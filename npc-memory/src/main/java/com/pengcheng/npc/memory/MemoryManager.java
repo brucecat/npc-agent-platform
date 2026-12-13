@@ -83,4 +83,31 @@ public class MemoryManager {
     public List<Memory> all() {
         return new ArrayList<>(memories.values());
     }
+
+    /**
+     * 删除一条记忆（管理台用）
+     */
+    public Memory delete(String memoryId) {
+        return memories.remove(memoryId);
+    }
+
+    /**
+     * 手动注入一条记忆（管理台用，可指定全部字段）
+     */
+    public Memory remember(String playerId, String npcId, String type, String content,
+                           int importance, int emotion, Instant timestamp, String source) {
+        Memory memory = Memory.builder()
+                .memoryId(UUID.randomUUID().toString())
+                .playerId(playerId)
+                .npcId(npcId)
+                .type(type)
+                .content(content)
+                .importance(importance)
+                .emotionIntensity(emotion)
+                .timestamp(timestamp == null ? Instant.now() : timestamp)
+                .source(source == null ? "admin" : source)
+                .build();
+        memories.put(memory.getMemoryId(), memory);
+        return memory;
+    }
 }
